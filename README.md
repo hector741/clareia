@@ -56,14 +56,14 @@ Na primeira vez que usar os testes de ponta a ponta, instale o navegador do Play
 - **Organizar:** crie listas em **Nova lista** (nome e cor da paleta). Mova uma tarefa pelo menu `…` da linha (**Mover para**) ou pelo editor. Tarefas sem lista ficam na **Entrada**. Em Entrada e em cada lista, a **Ordem manual** habilita **Mover para cima/baixo** no menu da tarefa.
 - **Detalhar:** clique no título para abrir o editor: descrição, prioridade, datas e etapas (checklist de um nível). Marcar todas as etapas não conclui a tarefa.
 - **Planejar:** use **Fazer em** e **Prazo** (veja abaixo). **Próximas** mostra o que tem data futura; **Todas** mostra todas as pendentes.
-- **Focar:** no menu da tarefa, **Focar hoje** coloca a tarefa em **Em foco** (máximo de 3 por dia, garantido também pelo banco, mesmo entre aparelhos). Para escolher outra com o limite atingido, use **Retirar do foco** em uma delas. Concluir ou excluir uma tarefa libera a vaga. Ao virar o dia, o foco antigo deixa de valer, mas nada é apagado nem concluído.
+- **Destacar:** no menu da tarefa, **Destacar hoje** coloca a tarefa em **Destaques de hoje** (máximo de 3 por dia, garantido também pelo banco, mesmo entre aparelhos). Para escolher outra com o limite atingido, use **Remover destaque** em uma delas. Concluir ou excluir uma tarefa libera a vaga. Ao virar o dia, o foco antigo deixa de valer, mas nada é apagado nem concluído.
 - **Concluir:** marque a caixa da tarefa. Se houver etapas abertas, o app pede confirmação e não marca as etapas por você. O histórico fica em **Concluídas**, onde é possível **Reabrir**.
 - **Excluir:** **Mover para a Lixeira** é reversível (**Restaurar**). **Excluir definitivamente** pede confirmação e não tem volta.
 - **Buscar:** **Busca** pesquisa em título, descrição e etapas, sem diferenciar maiúsculas ou acentos (“reuniao” encontra “Reunião”), com filtros de lista, prioridade, situação e prazo combinados.
 
 ### Pomodoro
 
-- **Iniciar:** o botão de temporizador na linha da tarefa (ícone de cronômetro, “Iniciar foco”) começa uma sessão de foco. Padrões: 25 min de foco, 5 min de pausa curta e 15 min de pausa longa depois de 4 Pomodoros completos. Ajuste em **Configurações → Pomodoro**.
+- **Iniciar:** o botão de temporizador na linha da tarefa (ícone de cronômetro, “Iniciar temporizador”) começa uma sessão de foco. Padrões: 25 min de foco, 5 min de pausa curta e 15 min de pausa longa depois de 4 Pomodoros completos. Ajuste em **Configurações → Pomodoro**.
 - **Durante a sessão:** um painel fica visível em todas as telas (cartão no canto, no computador; barra acima da navegação, no celular) com a tarefa, o tempo restante, o anel de progresso, a etapa (Foco, Pausa curta, Pausa longa, Pausado, escrita por extenso e não só pela cor) e quantos Pomodoros a tarefa já tem. Há **Pausar**, **Retomar** e **Encerrar**; encerrar antes da hora pede confirmação e não conta como Pomodoro. O título da aba mostra o tempo.
 - **Um temporizador por vez:** iniciar o foco em outra tarefa pergunta antes. **Pausar e trocar** guarda a sessão atual, pausada, para retomar depois. **Encerrar e trocar** descarta a sessão atual.
 - **Quando o tempo acaba:** toca um sino suave e aparece o aviso “O tempo de foco terminou. Você concluiu esta tarefa?”. Ele oferece três caminhos:
@@ -82,7 +82,7 @@ Na primeira vez que usar os testes de ponta a ponta, instale o navegador do Play
 - **Fazer em** é a *intenção de trabalho*: o dia em que você pretende trabalhar na tarefa.
 - **Prazo** é o *vencimento*: quando a entrega precisa estar pronta.
 
-Os dois campos são independentes. **Focar hoje** define Fazer em como hoje e **não** altera o Prazo. Uma tarefa com Fazer em no passado e Prazo no futuro aparece em **Replanejar** (e não como atrasada); só o Prazo anterior a hoje aparece como **Prazo passou**.
+Os dois campos são independentes. **Destacar hoje** define Fazer em como hoje e **não** altera o Prazo. Uma tarefa com Fazer em no passado e Prazo no futuro aparece em **Replanejar** (e não como atrasada); só o Prazo anterior a hoje aparece como **Prazo passou**.
 
 ## Compras
 
@@ -95,7 +95,7 @@ A aba **Compras** (no menu lateral e, no celular, na quinta aba da navegação) 
 - **Dinheiro:** valores são guardados em centavos e quantidades em milésimos, sem ponto flutuante. O arredondamento do valor bruto é meio para cima.
 - **Finalizar:** **Revisar e finalizar** exige que todos os itens do carrinho tenham preço confirmado. Você confere mercado, data, desconto geral e despesas extras, e escolhe se os itens pendentes ficam de fora ou vão para uma nova lista. A finalização é uma única operação no banco: repetir o clique ou abrir a lista em outra aba não cria outra compra.
 - **Correções e anulações:** a compra finalizada fica somente leitura na lista. **Corrigir** cria uma nova revisão (exige motivo) e preserva a anterior como substituída. **Anular** exige motivo e mantém o registro, que sai dos totais.
-- **Histórico:** em **Compras → Histórico** você filtra por período e mercado, vê o total do período e pode mostrar compras anuladas. **Recomprar** cria uma lista a partir de uma compra anterior.
+- **Histórico:** em **Compras → Histórico** você filtra por período e mercado, vê o total do período e pode mostrar compras anuladas. **Recomprar** cria uma lista a partir de uma compra anterior. No detalhe de uma compra, o app compara com a compra anterior do mesmo mercado e mostra quanto você gastou a mais ou a menos só nas embalagens em comum, além do que ficou de fora da conta.
 - **Produtos e comparação:** em **Compras → Produtos** você cadastra mercados, produtos e embalagens. A tela de produto compara preços por embalagem ou por kg, L ou un, com gráfico e tabela. Só aparecem pontos de compras reais: sem compra, não há ponto nem variação, e uma compra sem anterior no mesmo mercado não mostra “0,00%”.
 - **Acessibilidade:** alvos de toque de 44 px, sem elementos interativos aninhados, movimento reduzido respeitado, funciona em 360, 768 e 1440 px.
 - **Limitações:** Compras precisa de internet (ainda não há modo offline). Não entra em contadores nem no foco de tarefas. A comparação usa os preços confirmados; não há leitura de código de barras nem de nota fiscal.

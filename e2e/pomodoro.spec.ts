@@ -86,7 +86,7 @@ test.describe('Pomodoro', () => {
     await page.goto('/');
     await addTask(page, 'Escrever relatório');
 
-    await row(page, 'Escrever relatório').getByRole('button', { name: 'Iniciar foco: Escrever relatório' }).click();
+    await row(page, 'Escrever relatório').getByRole('button', { name: 'Iniciar temporizador: Escrever relatório' }).click();
     await expect(panel(page)).toBeVisible();
     await expect(panel(page).getByRole('timer')).toHaveText('25:00');
     await expect(panel(page)).toContainText('Foco');
@@ -170,7 +170,7 @@ test.describe('Pomodoro', () => {
     await page.goto('/');
     await addTask(page, 'Estudar');
     for (let i = 1; i <= 4; i += 1) {
-      await row(page, 'Estudar').getByRole('button', { name: 'Iniciar foco: Estudar' }).click();
+      await row(page, 'Estudar').getByRole('button', { name: 'Iniciar temporizador: Estudar' }).click();
       await expect(panel(page).getByRole('timer')).toHaveText('25:00');
       await page.clock.fastForward('25:01');
       await expect(prompt(page)).toContainText(`Nesta tarefa: ${i} ${i === 1 ? 'Pomodoro' : 'Pomodoros'}.`);
@@ -191,11 +191,11 @@ test.describe('Pomodoro', () => {
     await addTask(page, 'Tarefa A');
     await addTask(page, 'Tarefa B');
 
-    await row(page, 'Tarefa A').getByRole('button', { name: 'Iniciar foco: Tarefa A' }).click();
+    await row(page, 'Tarefa A').getByRole('button', { name: 'Iniciar temporizador: Tarefa A' }).click();
     await expect(panel(page).getByRole('timer')).toHaveText('25:00');
     await page.clock.fastForward('05:00');
     await expect(panel(page).getByRole('timer')).toHaveText('20:00');
-    await row(page, 'Tarefa B').getByRole('button', { name: 'Iniciar foco: Tarefa B' }).click();
+    await row(page, 'Tarefa B').getByRole('button', { name: 'Iniciar temporizador: Tarefa B' }).click();
     const dialog = page.getByRole('alertdialog', { name: 'Trocar a tarefa em foco?' });
     await expect(dialog).toContainText('faltam 20:00');
 
@@ -203,7 +203,7 @@ test.describe('Pomodoro', () => {
     await dialog.getByRole('button', { name: 'Cancelar' }).click();
     await expect(panel(page).getByRole('button', { name: 'Tarefa: Tarefa A' })).toBeVisible();
 
-    await row(page, 'Tarefa B').getByRole('button', { name: 'Iniciar foco: Tarefa B' }).click();
+    await row(page, 'Tarefa B').getByRole('button', { name: 'Iniciar temporizador: Tarefa B' }).click();
     await dialog.getByRole('button', { name: 'Pausar e trocar' }).click();
     await expect(panel(page).getByRole('button', { name: 'Tarefa: Tarefa B' })).toBeVisible();
     await expect(panel(page).getByRole('timer')).toHaveText('25:00');
@@ -228,7 +228,7 @@ test.describe('Pomodoro', () => {
     await page.clock.install({ time: START });
     await page.goto('/');
     await addTask(page, 'Revisar contrato');
-    await row(page, 'Revisar contrato').getByRole('button', { name: 'Iniciar foco: Revisar contrato' }).click();
+    await row(page, 'Revisar contrato').getByRole('button', { name: 'Iniciar temporizador: Revisar contrato' }).click();
     await expect(panel(page).getByRole('timer')).toHaveText('25:00');
     await page.clock.fastForward('05:00');
 
@@ -271,7 +271,7 @@ test.describe('Pomodoro', () => {
     await b.clock.install({ time: START });
     await b.goto('/');
 
-    await row(a, 'Planejar sprint').getByRole('button', { name: 'Iniciar foco: Planejar sprint' }).click();
+    await row(a, 'Planejar sprint').getByRole('button', { name: 'Iniciar temporizador: Planejar sprint' }).click();
     await expect(panel(b).getByRole('button', { name: 'Tarefa: Planejar sprint' })).toBeVisible();
     await panel(b).getByRole('button', { name: 'Pausar' }).click();
     await expect(panel(a)).toContainText('Pausado');
@@ -311,7 +311,7 @@ test.describe('Pomodoro', () => {
 
     await page.getByRole('link', { name: 'Hoje' }).first().click();
     await addTask(page, 'Ligar para o banco');
-    await row(page, 'Ligar para o banco').getByRole('button', { name: 'Iniciar foco: Ligar para o banco' }).click();
+    await row(page, 'Ligar para o banco').getByRole('button', { name: 'Iniciar temporizador: Ligar para o banco' }).click();
     await expect(panel(page).getByRole('timer')).toHaveText('05:00');
     await page.clock.fastForward('05:01');
     await expect(prompt(page)).toContainText('O tempo de foco terminou.');
@@ -329,7 +329,7 @@ test.describe('Pomodoro', () => {
     await page.clock.install({ time: START });
     await page.goto('/');
     await addTask(page, 'Responder clientes');
-    await row(page, 'Responder clientes').getByRole('button', { name: 'Iniciar foco: Responder clientes' }).click();
+    await row(page, 'Responder clientes').getByRole('button', { name: 'Iniciar temporizador: Responder clientes' }).click();
     const bar = panel(page);
     await expect(bar.getByRole('timer')).toHaveText('25:00');
     await expect(bar.getByRole('button', { name: 'Pausar' })).toBeVisible();

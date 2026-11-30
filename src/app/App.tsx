@@ -1,7 +1,7 @@
 import { HashRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { AppShell } from './AppShell';
 import { ConfirmProvider } from './ConfirmContext';
-import { backend } from '../backend';
+import { backend, houseEnabled } from '../backend';
 import { LegacyImportPrompt } from '../features/account/LegacyImport';
 import { PomodoroProvider } from '../features/pomodoro/PomodoroContext';
 import { AuthGate } from './AuthGate';
@@ -13,6 +13,8 @@ import { HistoryPage } from '../features/compras/HistoryPage';
 import { ListPage as ShoppingListPage } from '../features/compras/ListPage';
 import { ProductPage } from '../features/compras/ProductPage';
 import { ProductsPage } from '../features/compras/ProductsPage';
+import { HousePage } from '../features/house/HousePage';
+import { InviteRedirect, InviteReviewPage } from '../features/house/InviteReviewPage';
 import { AllPage } from './pages/AllPage';
 import { CompletedPage } from './pages/CompletedPage';
 import { InboxPage } from './pages/InboxPage';
@@ -38,6 +40,7 @@ export function App() {
                 <EditorProvider>
                   <PomodoroProvider>
                     <AppShell>
+                      {houseEnabled ? <InviteRedirect /> : null}
                       <Routes>
                         <Route path="/" element={<Navigate to="/hoje" replace />} />
                         <Route path="/hoje" element={<TodayPage />} />
@@ -53,6 +56,8 @@ export function App() {
                         <Route path="/compras/historico" element={<HistoryPage />} />
                         <Route path="/compras/produtos" element={<ProductsPage />} />
                         <Route path="/compras/produtos/:id" element={<ProductPage />} />
+                        {houseEnabled ? <Route path="/casa" element={<HousePage />} /> : null}
+                        {houseEnabled ? <Route path="/casa/convite" element={<InviteReviewPage />} /> : null}
                         <Route path="/configuracoes" element={<SettingsPage />} />
                         <Route path="*" element={<NotFoundPage />} />
                       </Routes>

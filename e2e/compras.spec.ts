@@ -62,6 +62,55 @@ test('fluxo integrado: mercado, lista, carrinho, preço confirmado, compra regis
 
   await expect(page.getByRole('list', { name: 'Compras' })).toContainText('Mercado Central');
   await expect(page.getByRole('list', { name: 'Compras' })).toContainText('R$ 14,97');
+
+  // Primeira compra do mercado: nada para comparar ainda.
+  await page.getByRole('list', { name: 'Compras' }).getByRole('button', { name: /total R\$ 14,97/ }).click();
+  await expect(page.getByRole('dialog').getByText('Sem compra anterior neste mercado para comparar.')).toBeVisible();
+
+  // Segunda compra no mesmo mercado, 3 × R$ 5,99: a diferença aparece no detalhe da compra.
+  await page.getByRole('dialog').getByRole('button', { name: 'Recomprar' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Criar lista' }).click();
+  await page.getByRole('button', { name: 'Ir às compras' }).click();
+  const again = page.getByRole('listitem').filter({ hasText: 'Café' }).first();
+  await again.getByRole('checkbox').check();
+  await again.getByRole('button', { name: 'Informar preço' }).click();
+  const priceDialog = page.getByRole('dialog');
+  await priceDialog.getByLabel('Quantidade efetiva (un)').fill('3');
+  await priceDialog.getByLabel('Preço por unidade (R$)').fill('5,99');
+  await priceDialog.getByRole('button', { name: 'Confirmar preço' }).click();
+  await page.getByRole('button', { name: 'Revisar e finalizar' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Registrar compra' }).click();
+  await expect(page).toHaveURL(/#\/compras\/historico$/);
+
+  await page.getByRole('list', { name: 'Compras' }).getByRole('button', { name: /total R\$ 17,97/ }).click();
+  await expect(page.getByRole('dialog').getByText(/Comparada com a compra de .*Mercado Central/)).toBeVisible();
+  await expect(page.getByRole('dialog').getByText(/você gastou R\$ 3,00 a mais \(\+20,04%\)/)).toBeVisible();
+});
+
+test('C7: quatro confirmações seguidas no celular ocupam uma confirmação por vez', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.goto('/#/compras/produtos');
+  for (const name of ['Mercado A', 'Mercado B', 'Mercado C', 'Mercado D']) {
+    await page.getByLabel('Nome do mercado').fill(name);
+    await page.getByRole('button', { name: 'Cadastrar mercado' }).click();
+    await expect(page.getByLabel('Nome do mercado')).toHaveValue('');
+  }
+  await expect(page.getByText('Mercado cadastrado.')).toHaveCount(1);
+});
+
+test('rascunho de nova lista: sobrevive ao Escape e pode ser descartado', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/#/compras');
+  await page.getByRole('main').getByRole('button', { name: 'Nova lista' }).first().click();
+  await page.getByRole('dialog').getByLabel('Nome da lista').fill('Compra de sábado');
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+
+  await page.getByRole('main').getByRole('button', { name: 'Nova lista' }).first().click();
+  await expect(page.getByRole('dialog').getByLabel('Nome da lista')).toHaveValue('Compra de sábado');
+  await expect(page.getByRole('dialog').getByText('Recuperamos o que você tinha digitado')).toBeVisible();
+  await page.getByRole('dialog').getByRole('button', { name: 'Descartar rascunho' }).click();
+  await expect(page.getByRole('dialog').getByLabel('Nome da lista')).toHaveValue('Compras de hoje');
 });
 
 test('a aba Compras aparece na navegação do celular e abre a tela', async ({ page }) => {

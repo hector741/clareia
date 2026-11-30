@@ -38,13 +38,29 @@ export function AppShell({ children }: { children: ReactNode }) {
       firstRender.current = false;
       return;
     }
+    // Se a pessoa já começou outra interação (abrir um menu, clicar, digitar), a transferência
+    // agendada não pode disputar o foco com ela.
+    let cancelled = false;
+    const cancel = () => {
+      cancelled = true;
+    };
     const timer = window.setTimeout(() => {
+      if (cancelled) return;
       const active = document.activeElement;
-      if (active instanceof HTMLElement && active.closest('[role="dialog"], [role="alertdialog"]')) return;
+      if (active instanceof HTMLElement) {
+        if (active.closest('[role="dialog"], [role="alertdialog"], [role="menu"], [role="listbox"]')) return;
+        if (mainRef.current?.contains(active) && active !== mainRef.current) return;
+      }
       mainRef.current?.focus({ preventScroll: true });
       window.scrollTo({ top: 0 });
     }, 120);
-    return () => window.clearTimeout(timer);
+    window.addEventListener('pointerdown', cancel, { capture: true, once: true });
+    window.addEventListener('keydown', cancel, { capture: true, once: true });
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener('pointerdown', cancel, { capture: true });
+      window.removeEventListener('keydown', cancel, { capture: true });
+    };
   }, [pathname]);
 
   const newTaskButton = (

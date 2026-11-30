@@ -8,6 +8,7 @@ import type {
   ShoppingStore,
   ShoppingVariant,
 } from '../domain/shopping/types';
+import type { HouseState, InvitePreview, IssuedInvite, ReceivedInvite } from '../domain/house/types';
 
 export interface Snapshot {
   tasks: Task[];
@@ -115,10 +116,34 @@ export interface AuthApi {
   signOut(): Promise<void>;
 }
 
+/**
+ * Nossa casa. Toda operação é decidida no servidor pela identidade autenticada:
+ * o cliente nunca informa user_id, e-mail verificado ou papel. Erros são HouseFailure.
+ */
+export interface HouseApi {
+  getState(): Promise<HouseState>;
+  /** Cria a casa e a participação de quem cria numa só transação. */
+  createHouse(name: string, displayName: string, timeZone: string): Promise<HouseState>;
+  createInvite(email: string): Promise<IssuedInvite>;
+  /** Novo token e nova versão; o link anterior deixa de valer. */
+  rotateInvite(inviteId: string): Promise<IssuedInvite>;
+  cancelInvite(inviteId: string): Promise<void>;
+  /** Só os convites pendentes para o e-mail verificado da conta conectada. */
+  listReceivedInvites(): Promise<ReceivedInvite[]>;
+  /** Apenas lê: não consome o convite nem cria participação. */
+  previewInvite(token: string): Promise<InvitePreview>;
+  /** Aceite explícito. Idempotente para a mesma pessoa enquanto a participação estiver ativa. */
+  acceptInvite(inviteId: string, displayName: string): Promise<HouseState>;
+  declineInvite(inviteId: string): Promise<void>;
+  /** Sai da casa; a administração passa a quem fica, ou a casa é encerrada se ninguém ficar. */
+  leaveHouse(): Promise<void>;
+}
+
 export interface Backend {
   kind: 'supabase' | 'memory';
   auth: AuthApi;
   remote: Remote;
+  house: HouseApi;
   /** Lido uma vez, antes que o cliente limpe o endereço. */
   initialIntent: UrlIntent;
 }

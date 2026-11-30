@@ -1,4 +1,4 @@
-import { Archive, Copy, Pencil, Receipt, RotateCcw, Trash2 } from 'lucide-react';
+import { Archive, Copy, Pencil, Plus, Receipt, RotateCcw, Trash2 } from 'lucide-react';
 import { useMemo, useRef, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useConfirm } from '../../app/ConfirmContext';
@@ -234,6 +234,60 @@ function ListView({ list }: { list: ShoppingList }) {
   const budgetPercent = budget !== null && budget > 0 ? Math.min(100, (summary.confirmedCents / budget) * 100) : null;
   const overBudget = budget !== null && summary.confirmedCents > budget;
 
+  // C4: no modo "Ir às compras" a lista vem antes das ferramentas administrativas.
+  const marketView = !finished && mode === 'market';
+  const editTools = (
+    <>
+      <Button variant="secondary" icon={<Pencil size={18} />} onClick={(e) => setDialog({ kind: 'edit', origin: e.currentTarget })}>
+        Editar lista
+      </Button>
+      <Button variant="secondary" icon={<Copy size={18} />} disabled={busy} onClick={() => void duplicateThis()}>
+        Duplicar
+      </Button>
+      <Button variant="secondary" icon={<Archive size={18} />} disabled={busy} onClick={() => void archive()}>
+        Arquivar
+      </Button>
+      <Button variant="danger" icon={<Trash2 size={18} />} disabled={busy} onClick={(e) => void onDelete(e.currentTarget)}>
+        Excluir
+      </Button>
+    </>
+  );
+  const itemsBlock = (
+    <>
+      {items.length === 0 ? (
+        <EmptyState title="Nenhum item nesta lista">
+          <p>Adicione o primeiro item acima. Nada é comprado nem cobrado sem você confirmar.</p>
+        </EmptyState>
+      ) : null}
+
+      {groups.categories.map((group) => (
+        <section key={group.category} className={styles.group} aria-labelledby={`cat-${list.id}-${group.category}`}>
+          <h2 id={`cat-${list.id}-${group.category}`} className={styles.groupTitle}>
+            {group.category}
+          </h2>
+          <ul className={styles.itemList}>
+            {group.rows.map((item) => (
+              <ItemRow key={item.id} item={item} list={list} mode={mode} observed={observed} />
+            ))}
+          </ul>
+        </section>
+      ))}
+
+      {groups.skipped.length > 0 ? (
+        <section className={styles.group} aria-labelledby={`skip-${list.id}`}>
+          <h2 id={`skip-${list.id}`} className={styles.groupTitle}>
+            Desistidos (fora da previsão)
+          </h2>
+          <ul className={styles.itemList}>
+            {groups.skipped.map((item) => (
+              <ItemRow key={item.id} item={item} list={list} mode={mode} observed={observed} />
+            ))}
+          </ul>
+        </section>
+      ) : null}
+    </>
+  );
+
   return (
     <div className={styles.page}>
       <PageHeader
@@ -247,20 +301,7 @@ function ListView({ list }: { list: ShoppingList }) {
         actions={
           <div className={styles.headerActions}>
             {!finished ? (
-              <>
-                <Button variant="secondary" icon={<Pencil size={18} />} onClick={(e) => setDialog({ kind: 'edit', origin: e.currentTarget })}>
-                  Editar lista
-                </Button>
-                <Button variant="secondary" icon={<Copy size={18} />} disabled={busy} onClick={() => void duplicateThis()}>
-                  Duplicar
-                </Button>
-                <Button variant="secondary" icon={<Archive size={18} />} disabled={busy} onClick={() => void archive()}>
-                  Arquivar
-                </Button>
-                <Button variant="danger" icon={<Trash2 size={18} />} disabled={busy} onClick={(e) => void onDelete(e.currentTarget)}>
-                  Excluir
-                </Button>
-              </>
+              marketView ? null : editTools
             ) : (
               <>
                 <Link className={styles.linkButton} to={routes.shoppingHistory}>
@@ -300,6 +341,27 @@ function ListView({ list }: { list: ShoppingList }) {
           </button>
         </div>
       ) : null}
+
+      {marketView ? (
+        <section className={styles.compactBalance} aria-label="Saldo compacto do carrinho">
+          <p className={styles.compactText}>
+            <span className={styles.summaryLabel}>No carrinho</span> <strong>{money(summary.confirmedCents)}</strong>
+            {budget !== null && summary.cartBalanceCents !== null
+              ? summary.cartBalanceCents >= 0
+                ? ` · saldo ${money(summary.cartBalanceCents)}`
+                : ` · acima do orçamento em ${money(-summary.cartBalanceCents)}`
+              : ''}
+          </p>
+          <Button
+            variant="primary"
+            icon={<Plus size={18} />}
+            onClick={() => document.getElementById(`quick-${list.id}`)?.focus()}
+          >
+            Adicionar item
+          </Button>
+        </section>
+      ) : null}
+      {marketView ? itemsBlock : null}
 
       <section className={styles.summary} aria-label="Resumo da compra">
         <div className={styles.summaryGrid}>
@@ -447,37 +509,12 @@ function ListView({ list }: { list: ShoppingList }) {
         </section>
       ) : null}
 
-      {items.length === 0 ? (
-        <EmptyState title="Nenhum item nesta lista">
-          <p>Adicione o primeiro item acima. Nada é comprado nem cobrado sem você confirmar.</p>
-        </EmptyState>
-      ) : null}
+      {!marketView ? itemsBlock : null}
 
-      {groups.categories.map((group) => (
-        <section key={group.category} className={styles.group} aria-labelledby={`cat-${list.id}-${group.category}`}>
-          <h2 id={`cat-${list.id}-${group.category}`} className={styles.groupTitle}>
-            {group.category}
-          </h2>
-          <ul className={styles.itemList}>
-            {group.rows.map((item) => (
-              <ItemRow key={item.id} item={item} list={list} mode={mode} observed={observed} />
-            ))}
-          </ul>
-        </section>
-      ))}
-
-      {groups.skipped.length > 0 ? (
-        <section className={styles.group} aria-labelledby={`skip-${list.id}`}>
-          <h2 id={`skip-${list.id}`} className={styles.groupTitle}>
-            Desistidos (fora da previsão)
-          </h2>
-          <ul className={styles.itemList}>
-            {groups.skipped.map((item) => (
-              <ItemRow key={item.id} item={item} list={list} mode={mode} observed={observed} />
-            ))}
-          </ul>
-        </section>
-      ) : null}
+      {marketView ? <details className={styles.tools}>
+        <summary className={styles.toolsSummary}>Ferramentas da lista</summary>
+        <div className={styles.headerActions}>{editTools}</div>
+      </details> : null}
 
       {!finished ? (
         <div className={styles.finishBar}>

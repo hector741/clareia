@@ -27,7 +27,7 @@ export function UpcomingPage() {
         title="Próximas"
         subtitle="Tarefas com Fazer em ou Prazo no futuro, agrupadas pela data mais próxima."
       />
-      <QuickAddTask target={{ listId: null, planToday: false, label: 'Entrada' }} />
+      <QuickAddTask target={{ listId: null, planToday: false, label: 'Entrada' }} showDestinations />
       {groups.length === 0 ? (
         <EmptyState title="Nada agendado para os próximos dias" icon={<CalendarDays size={32} />}>
           <p>Tarefas com Fazer em ou Prazo depois de hoje aparecem aqui, uma vez cada.</p>

@@ -76,11 +76,11 @@ test.describe('Clareia - fluxo principal', () => {
     await editor.getByRole('button', { name: 'Salvar' }).click();
     await expect(editor).toBeHidden();
 
-    // Focar hoje e conferir em Hoje.
+    // Destacar hoje e conferir em Hoje.
     await page.getByRole('button', { name: 'Ações para a tarefa: Ler capítulo 2' }).click();
-    await page.getByRole('menuitem', { name: 'Focar hoje' }).click();
+    await page.getByRole('menuitem', { name: 'Destacar hoje' }).click();
     await page.getByRole('link', { name: /^Hoje/ }).first().click();
-    const focusGroup = page.getByRole('region', { name: 'Em foco' });
+    const focusGroup = page.getByRole('region', { name: 'Destaques de hoje' });
     await expect(focusGroup).toContainText('Ler capítulo 2');
     await expect(page.getByRole('region', { name: 'Para hoje' })).toContainText('Reunião com o time');
 
@@ -183,12 +183,12 @@ test.describe('Clareia - fluxo principal', () => {
     for (const t of ['A', 'B', 'C', 'D']) await addQuick(page, `Tarefa ${t}`);
     for (const t of ['A', 'B', 'C']) {
       await page.getByRole('button', { name: `Ações para a tarefa: Tarefa ${t}` }).click();
-      await page.getByRole('menuitem', { name: 'Focar hoje' }).click();
+      await page.getByRole('menuitem', { name: 'Destacar hoje' }).click();
     }
     await page.getByRole('button', { name: 'Ações para a tarefa: Tarefa D' }).click();
-    await page.getByRole('menuitem', { name: 'Focar hoje' }).click();
+    await page.getByRole('menuitem', { name: 'Destacar hoje' }).click();
     await expect(page.getByRole('alert')).toContainText('Você já tem 3 tarefas em foco. Retire uma para escolher outra.');
-    await expect(page.getByRole('region', { name: 'Em foco' }).getByRole('button', { name: /^Abrir tarefa:/ })).toHaveCount(3);
+    await expect(page.getByRole('region', { name: 'Destaques de hoje' }).getByRole('button', { name: /^Abrir tarefa:/ })).toHaveCount(3);
   });
 });
 

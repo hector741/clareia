@@ -15,6 +15,7 @@ import {
 import type { AuthApi, AuthEvent, AuthUser, Backend, Remote, Snapshot } from './types';
 import { readUrlIntent } from './urlIntent';
 import { createShoppingRemote } from './shoppingRemote';
+import { createSupabaseHouse } from './supabaseHouse';
 
 const PAGE = 1000;
 
@@ -190,5 +191,11 @@ export function createSupabaseBackend(url: string | undefined, key: string | und
   const client = createClient(url, key, {
     auth: { flowType: 'implicit', detectSessionInUrl: true, persistSession: true, autoRefreshToken: true },
   });
-  return { kind: 'supabase', auth: createSupabaseAuth(client), remote: createSupabaseRemote(client), initialIntent };
+  return {
+    kind: 'supabase',
+    auth: createSupabaseAuth(client),
+    remote: createSupabaseRemote(client),
+    house: createSupabaseHouse(client),
+    initialIntent,
+  };
 }

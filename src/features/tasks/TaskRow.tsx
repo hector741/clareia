@@ -88,7 +88,7 @@ export const TaskRow = memo(function TaskRow({ task, showList = false, manual }:
         <ul className={styles.meta} aria-label="Detalhes da tarefa">
           {focused ? (
             <li className={`${styles.badge} ${styles.badgeFocus}`}>
-              <Star size={14} aria-hidden="true" /> Em foco
+              <Star size={14} aria-hidden="true" /> Destaque
             </li>
           ) : null}
           {task.priority !== 'normal' && !completed ? (
@@ -152,11 +152,11 @@ export const TaskRow = memo(function TaskRow({ task, showList = false, manual }:
             {!completed ? (
               focused ? (
                 <DropdownMenu.Item className={styles.menuItem} onSelect={() => void actions.unfocus(task)}>
-                  <StarOff size={18} aria-hidden="true" /> Retirar do foco
+                  <StarOff size={18} aria-hidden="true" /> Remover destaque
                 </DropdownMenu.Item>
               ) : (
                 <DropdownMenu.Item className={styles.menuItem} onSelect={() => void actions.focus(task)}>
-                  <Star size={18} aria-hidden="true" /> Focar hoje
+                  <Star size={18} aria-hidden="true" /> Destacar hoje
                 </DropdownMenu.Item>
               )
             ) : null}

@@ -1,9 +1,13 @@
-import { Coffee, Pause, Play, Square, Timer, X } from 'lucide-react';
+import { Check, Coffee, Pause, Play, Square, Timer, X } from 'lucide-react';
 import { useEffect, useId, useState } from 'react';
 import { useConfirm } from '../../app/ConfirmContext';
 import { useData } from '../../app/DataContext';
 import { useEditor } from '../../app/EditorContext';
+import { useFeedback } from '../../app/feedback';
 import { Button } from '../../components/ui/Button';
+import { repo, toAppError } from '../../db';
+import { nextOpenSubtask, withSubtaskDone } from '../../domain/taskInput';
+import type { Task } from '../../domain/types';
 import { PHASE_LABELS, describeDuration, describeStats, formatClock, progress, remainingMs, type TimerSession } from './model';
 import { usePomodoro } from './PomodoroContext';
 import styles from './Pomodoro.module.css';
@@ -23,6 +27,68 @@ function useNow(session: TimerSession | null): number {
 
 function ButtonLabel({ children }: { children: string }) {
   return <span className={styles.buttonLabel}>{children}</span>;
+}
+
+/**
+ * Próxima etapa aberta da tarefa em execução (C2). Marca a etapa sem abrir o editor e sem
+ * mexer no relógio; ao esgotar as etapas, oferece concluir a tarefa, mas não conclui sozinha.
+ */
+function PanelStep({ task }: { task: Task }) {
+  const feedback = useFeedback();
+  const [busy, setBusy] = useState(false);
+  if (task.subtasks.length === 0 || task.status !== 'pending' || task.deletedAt !== null) return null;
+
+  const step = nextOpenSubtask(task);
+
+  const markDone = async () => {
+    if (!step || busy) return;
+    const input = withSubtaskDone(task, step.id);
+    if (!input) return;
+    setBusy(true);
+    try {
+      await repo.updateTask(task.id, input);
+      feedback.success(`Etapa concluída: ${step.title}.`);
+    } catch (error) {
+      feedback.error(toAppError(error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const complete = async () => {
+    if (busy) return;
+    setBusy(true);
+    try {
+      await repo.completeTask(task.id);
+      feedback.success('Tarefa concluída.');
+    } catch (error) {
+      feedback.error(toAppError(error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  if (!step) {
+    return (
+      <div className={styles.step}>
+        <p className={styles.count}>Todas as etapas estão concluídas.</p>
+        <Button variant="secondary" icon={<Check size={18} />} onClick={() => void complete()} disabled={busy}>
+          Concluir a tarefa
+        </Button>
+      </div>
+    );
+  }
+
+  return (
+    <div className={styles.step}>
+      <p className={styles.count}>
+        Próxima etapa: <span className={styles.stepTitle}>{step.title}</span>
+      </p>
+      <Button variant="secondary" icon={<Check size={18} />} onClick={() => void markDone()} disabled={busy}>
+        Marcar etapa como feita
+      </Button>
+    </div>
+  );
 }
 
 /** Painel compacto do temporizador, visível em todas as telas enquanto há uma sessão. */
@@ -134,6 +200,7 @@ export function PomodoroPanel() {
         ) : (
           <p className={styles.taskStatic}>{session.taskTitle}</p>
         )}
+        {task ? <PanelStep task={task} /> : null}
         <p className={styles.count}>{describeStats(stats)} nesta tarefa</p>
       </div>
 

@@ -11,9 +11,10 @@ import { formatLongDate, formatShortDate, todayLocal } from '../../domain/dates'
 import { storeLabel } from '../../domain/shopping/compare';
 import { centsToInput, parseBrl } from '../../domain/shopping/money';
 import { formatMilli, formatQuantity, parseQuantityInput } from '../../domain/shopping/quantity';
+import { compareSpend, previousPurchaseAtSameStore, type SpendComparison } from '../../domain/shopping/spendCompare';
 import type { SaleUnit, ShoppingPurchase } from '../../domain/shopping/types';
 import { budgetText } from './HistoryPage';
-import { money, signedMoney } from './format';
+import { money, signedMoney, signedPercent } from './format';
 import { useShopping } from './useShopping';
 import styles from './compras.module.css';
 
@@ -36,6 +37,25 @@ interface LineEdit {
   remove: boolean;
 }
 
+/** Frase da diferença de gasto: só embalagens em comum, com o que ficou de fora. */
+function spendSentence(c: SpendComparison, today: string): string {
+  const head = `Comparada com a compra de ${formatShortDate(c.previous.purchasedOn, today)}, ${storeLabel(c.previous.storeName, c.previous.storeBranch)}.`;
+  if (c.commonCount === 0) return `${head} Nenhuma embalagem em comum: não há diferença para calcular.`;
+  const common = c.commonCount === 1 ? 'Na embalagem em comum' : `Nas ${c.commonCount} embalagens em comum`;
+  const amount =
+    c.diffCents > 0
+      ? `você gastou ${money(c.diffCents)} a mais`
+      : c.diffCents < 0
+        ? `você gastou ${money(-c.diffCents)} a menos`
+        : 'você gastou o mesmo valor';
+  const percent = c.percent !== null && c.diffCents !== 0 ? ` (${signedPercent(c.percent)})` : '';
+  const left =
+    c.onlyCurrentCount + c.onlyPreviousCount > 0
+      ? ` Ficaram fora da conta ${c.onlyCurrentCount} só desta compra e ${c.onlyPreviousCount} só da anterior.`
+      : '';
+  return `${head} ${common}, ${amount}${percent}.${left}`;
+}
+
 /** Detalhe de uma compra com as ações explícitas: recomprar, corrigir (nova revisão) e anular. */
 export function PurchaseDialog({ purchase, onClose, onRepurchased }: Props) {
   const feedback = useFeedback();
@@ -47,6 +67,8 @@ export function PurchaseDialog({ purchase, onClose, onRepurchased }: Props) {
   const active = purchase.status === 'active';
   const store = storeLabel(purchase.storeName, purchase.storeBranch);
   const previous = purchase.supersedesId ? shopping.purchases.find((p) => p.id === purchase.supersedesId) : null;
+  const sameStore = active ? previousPurchaseAtSameStore(shopping.purchases, purchase) : null;
+  const spend = sameStore ? compareSpend(purchase, sameStore) : null;
 
   const [repurchaseName, setRepurchaseName] = useState(`Recompra de ${formatShortDate(purchase.purchasedOn, today)}`);
   const [voidReason, setVoidReason] = useState('');
@@ -262,6 +284,15 @@ export function PurchaseDialog({ purchase, onClose, onRepurchased }: Props) {
                 </div>
               </dl>
               <p className={styles.itemMeta}>{budgetText(purchase)}</p>
+              {active ? (
+                <p className={styles.comparison} aria-live="polite">
+                  {spend
+                    ? spendSentence(spend, today)
+                    : purchase.storeId === null
+                      ? 'Compra sem mercado: não há comparação com compras anteriores.'
+                      : 'Sem compra anterior neste mercado para comparar.'}
+                </p>
+              ) : null}
 
               {active ? (
                 <div className={styles.actionsRow}>

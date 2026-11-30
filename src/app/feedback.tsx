@@ -66,7 +66,12 @@ export function FeedbackProvider({ children }: { children: ReactNode }) {
     [push],
   );
 
+  // Confirmações repetidas ocupam no máximo uma vez por vez: só a mais recente aparece.
+  // Um aviso com "Desfazer" continua visível enquanto estiver ativo, para não perder a ação.
   const polite = toasts.filter((t) => t.kind !== 'error');
+  const latest = polite[polite.length - 1];
+  const latestWithAction = [...polite].reverse().find((t) => t.onAction);
+  const shownPolite = polite.filter((t) => t === latest || t === latestWithAction);
   const errors = toasts.filter((t) => t.kind === 'error');
 
   return (
@@ -74,7 +79,7 @@ export function FeedbackProvider({ children }: { children: ReactNode }) {
       {children}
       <div className={styles.region}>
         <div role="status" aria-live="polite" className={styles.stack}>
-          {polite.map((t) => (
+          {shownPolite.map((t) => (
             <ToastView key={t.id} toast={t} onDismiss={dismiss} />
           ))}
         </div>

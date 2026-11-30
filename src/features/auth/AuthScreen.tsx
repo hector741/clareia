@@ -5,6 +5,7 @@ import { useFeedback } from '../../app/feedback';
 import { usePageTitle } from '../../app/usePageTitle';
 import { BrandMark } from '../../app/Sidebar';
 import { AuthFailure } from '../../backend';
+import { pendingInviteToken } from '../../backend/inviteIntent';
 import { Button } from '../../components/ui/Button';
 import { Field } from '../../components/ui/Field';
 import { PasswordInput } from './PasswordInput';
@@ -26,6 +27,11 @@ export function AuthLayout({ title, subtitle, children }: { title: string; subti
         </div>
         <h1 className={styles.title}>{title}</h1>
         {subtitle ? <p className={styles.subtitle}>{subtitle}</p> : null}
+        {pendingInviteToken() ? (
+          <p className={styles.inviteNotice}>
+            Você abriu um convite para Nossa casa. Entre ou crie a conta com o e-mail convidado para revisar o convite.
+          </p>
+        ) : null}
         {children}
       </div>
     </main>

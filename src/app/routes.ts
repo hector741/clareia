@@ -13,4 +13,6 @@ export const routes = {
   shoppingHistory: '/compras/historico',
   shoppingProducts: '/compras/produtos',
   shoppingProduct: (id: string) => `/compras/produtos/${id}`,
+  house: '/casa',
+  houseInvite: '/casa/convite',
 } as const;

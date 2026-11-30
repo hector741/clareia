@@ -1,7 +1,9 @@
 import * as Dialog from '@radix-ui/react-dialog';
 import { X } from 'lucide-react';
-import { useRef, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useCurrentUser } from '../../app/AuthContext';
+import { draftKey, readDraft, removeDraft, textFields, writeDraft } from '../../app/drafts';
 import { useFeedback } from '../../app/feedback';
 import { restoreFocus } from '../../app/focus';
 import { routes } from '../../app/routes';
@@ -17,6 +19,10 @@ import styles from './compras.module.css';
 
 export const DEFAULT_LIST_NAME = 'Compras de hoje';
 
+const DRAFT_FIELDS = ['name', 'storeId', 'budget', 'plannedFor'] as const;
+type ListDraft = Record<(typeof DRAFT_FIELDS)[number], string>;
+const parseListDraft = (raw: unknown): ListDraft | null => textFields(raw, DRAFT_FIELDS);
+
 interface Props {
   /** Ausente para criar; presente para editar os dados da lista. */
   list?: ShoppingList;
@@ -28,11 +34,34 @@ export function ListDialog({ list, origin, onClose }: Props) {
   const feedback = useFeedback();
   const navigate = useNavigate();
   const shopping = useShopping();
+  const user = useCurrentUser();
   const editing = list !== undefined;
-  const [name, setName] = useState(list?.name ?? DEFAULT_LIST_NAME);
-  const [storeId, setStoreId] = useState(list?.storeId ?? '');
-  const [budget, setBudget] = useState(centsToInput(list?.budgetCents ?? null));
-  const [plannedFor, setPlannedFor] = useState(list?.plannedFor ?? '');
+  const key = draftKey(user.id, 'shopping-list');
+  // Rascunho só para criar lista; editar uma lista existente usa os dados salvos dela.
+  const [recovered] = useState<ListDraft | null>(() => (editing ? null : readDraft(key, parseListDraft)));
+  const [showDraftNotice, setShowDraftNotice] = useState(recovered !== null);
+  const [name, setName] = useState(list?.name ?? recovered?.name ?? DEFAULT_LIST_NAME);
+  const [storeId, setStoreId] = useState(list?.storeId ?? recovered?.storeId ?? '');
+  const [budget, setBudget] = useState(list ? centsToInput(list.budgetCents) : (recovered?.budget ?? ''));
+  const [plannedFor, setPlannedFor] = useState(list?.plannedFor ?? recovered?.plannedFor ?? '');
+
+  // Guarda o que foi digitado a cada mudança; some quando o formulário volta ao padrão.
+  useEffect(() => {
+    if (editing) return;
+    const pristine = name === DEFAULT_LIST_NAME && storeId === '' && budget === '' && plannedFor === '';
+    if (pristine) removeDraft(key);
+    else writeDraft(key, { name, storeId, budget, plannedFor } satisfies ListDraft);
+  }, [editing, key, name, storeId, budget, plannedFor]);
+
+  const discardDraft = () => {
+    removeDraft(key);
+    setName(DEFAULT_LIST_NAME);
+    setStoreId('');
+    setBudget('');
+    setPlannedFor('');
+    setErrors({});
+    setShowDraftNotice(false);
+  };
   const [newStore, setNewStore] = useState('');
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
@@ -84,6 +113,7 @@ export function ListDialog({ list, origin, onClose }: Props) {
         onClose();
       } else {
         const created = await repo.createShoppingList(values);
+        removeDraft(key);
         feedback.success('Lista criada.');
         onClose();
         navigate(routes.shoppingList(created.id));
@@ -121,6 +151,14 @@ export function ListDialog({ list, origin, onClose }: Props) {
             </Dialog.Close>
           </div>
           <form ref={formRef} onSubmit={(e) => void onSubmit(e)} className={styles.formStack} noValidate>
+            {showDraftNotice ? (
+              <div className={styles.itemMeta} role="status">
+                <p>Recuperamos o que você tinha digitado nesta lista. Ele fica salvo neste aparelho até você criar a lista.</p>
+                <Button variant="secondary" onClick={discardDraft}>
+                  Descartar rascunho
+                </Button>
+              </div>
+            ) : null}
             <Field label="Nome da lista" error={errors.name}>
               <input
                 type="text"

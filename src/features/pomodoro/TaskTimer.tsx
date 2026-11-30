@@ -43,8 +43,8 @@ export function TimerButton({ task }: { task: Task }) {
     <Button
       variant="ghost"
       iconOnly
-      aria-label={`Iniciar foco: ${task.title}`}
-      title={`Iniciar foco (${pomodoro.prefs.focusMinutes} min)`}
+      aria-label={`Iniciar temporizador: ${task.title}`}
+      title={`Iniciar temporizador (${pomodoro.prefs.focusMinutes} min)`}
       icon={<Timer size={20} />}
       onClick={() => pomodoro.startFocus({ id: task.id, title: task.title })}
     />

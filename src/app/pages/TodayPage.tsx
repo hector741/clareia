@@ -58,12 +58,12 @@ export function TodayPage() {
         <div className={styles.page}>
           {groups.focus.length === 0 ? (
             <p className={styles.tip}>
-              Escolha até {MAX_FOCUS} tarefas para o foco do dia: abra o menu de uma tarefa e use “Focar hoje”.
+              Escolha até {MAX_FOCUS} tarefas para o foco do dia: abra o menu de uma tarefa e use “Destacar hoje”.
             </p>
           ) : null}
           {groups.focus.length > 0 ? (
             <TaskGroup
-              title="Em foco"
+              title="Destaques de hoje"
               tone="focus"
               tasks={groups.focus}
               description={`${groups.focus.length} de ${MAX_FOCUS} vagas de foco usadas.`}

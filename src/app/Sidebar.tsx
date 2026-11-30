@@ -1,6 +1,7 @@
 import {
   CalendarDays,
   CheckCheck,
+  Home,
   Inbox,
   ListTodo,
   Plus,
@@ -12,6 +13,7 @@ import {
 } from 'lucide-react';
 import { useMemo, type ReactNode } from 'react';
 import { NavLink } from 'react-router-dom';
+import { houseEnabled } from '../backend';
 import { classifyToday, isPendingActive } from '../domain/today';
 import { ColorDot } from '../features/lists/ColorDot';
 import { useData } from './DataContext';
@@ -115,6 +117,11 @@ export function Sidebar({ onNavigate, label = 'Principal' }: SidebarProps) {
         <NavItem to={routes.shopping} icon={<ShoppingCart size={20} />} onNavigate={onNavigate}>
           Compras
         </NavItem>
+        {houseEnabled ? (
+          <NavItem to={routes.house} icon={<Home size={20} />} onNavigate={onNavigate}>
+            Nossa casa
+          </NavItem>
+        ) : null}
       </ul>
 
       <div className={styles.section}>

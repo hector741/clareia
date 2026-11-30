@@ -1,6 +1,7 @@
 import { SCHEMA_VERSION, MAX_FOCUS, type FocusSession, type Settings, type Task, type TaskList } from '../domain/types';
 import { EMPTY_SHOPPING, type ShoppingData } from '../domain/shopping/types';
 import { authFailure } from './authErrors';
+import { createMemoryHouse } from './memoryHouse';
 import { assertShoppingIntegrity, createMemoryShopping } from './memoryShopping';
 import type { AuthApi, AuthEvent, AuthUser, Backend, Remote, Snapshot } from './types';
 import { readUrlIntent } from './urlIntent';
@@ -280,5 +281,10 @@ export function createMemoryBackend(kv: KeyValue, controls: MemoryControls = { f
   const auth = createMemoryAuth(kv);
   const remote = createMemoryRemote(kv, () => auth.current()?.id ?? 'anon', controls);
   const initialIntent = typeof window === 'undefined' ? ({ kind: 'none' } as const) : readUrlIntent(window.location);
-  return { kind: 'memory', auth, remote, initialIntent };
+  // No simulador só entra quem confirmou o e-mail, então toda sessão é de e-mail verificado.
+  const house = createMemoryHouse(kv, () => {
+    const user = auth.current();
+    return user ? { id: user.id, email: user.email, verified: true } : null;
+  });
+  return { kind: 'memory', auth, remote, house, initialIntent };
 }
