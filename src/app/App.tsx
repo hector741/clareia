@@ -14,6 +14,7 @@ import { ListPage as ShoppingListPage } from '../features/compras/ListPage';
 import { ProductPage } from '../features/compras/ProductPage';
 import { ProductsPage } from '../features/compras/ProductsPage';
 import { HousePage } from '../features/house/HousePage';
+import { HouseTaskPage } from '../features/house/HouseTaskPage';
 import { InviteRedirect, InviteReviewPage } from '../features/house/InviteReviewPage';
 import { AllPage } from './pages/AllPage';
 import { CompletedPage } from './pages/CompletedPage';
@@ -58,6 +59,7 @@ export function App() {
                         <Route path="/compras/produtos/:id" element={<ProductPage />} />
                         {houseEnabled ? <Route path="/casa" element={<HousePage />} /> : null}
                         {houseEnabled ? <Route path="/casa/convite" element={<InviteReviewPage />} /> : null}
+                        {houseEnabled ? <Route path="/casa/tarefas/:id" element={<HouseTaskPage />} /> : null}
                         <Route path="/configuracoes" element={<SettingsPage />} />
                         <Route path="*" element={<NotFoundPage />} />
                       </Routes>

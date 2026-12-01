@@ -40,6 +40,9 @@
 - **Administra o acesso** (quem criou, ou quem fica quando o administrador sai): cria, gera novo
   link e cancela convites; vê a lista de convites enviados.
 - **Participa**: vê a casa e as pessoas; não vê convites nem e-mails convidados.
+- Remover pessoa (`house_member_remove`, migração `20261130150000_house_member_remove.sql`): só quem
+  administra, nunca a si mesmo. Devolve tarefas e libera acordos como na saída; a participação fica
+  `removed`. O convite usado continua `accepted`, então não restaura a entrada.
 - Sair: o papel de administração passa para quem entrou primeiro entre quem fica; a última pessoa
   a sair encerra a casa e revoga convites pendentes. Os dados pessoais de cada um não mudam.
 
@@ -49,3 +52,37 @@
 - O token aparece **uma vez**, na criação ou rotação. Não é listado, logado nem exportado.
 - Abrir o link só mostra uma prévia (nome da casa, quem convidou, validade, e-mail mascarado).
   Entrar exige a ação explícita "Aceitar convite", autenticada, com a conta do e-mail convidado.
+
+## Tarefas da casa (fase D)
+
+- Tabelas `house_tasks`, `house_task_offers` (no máximo uma pendente por tarefa), `house_task_comments`,
+  `house_task_events` e `house_notifications`, com o mesmo padrão: RLS sem políticas e sem grants.
+- Funções: `house_tasks_list`, `house_task_get`, `house_task_create`, `house_task_act` (todas as ações,
+  com a versão esperada e a linha travada com `for update`), `house_task_comment`, `house_inbox_list` e
+  `house_inbox_mark_read`. `house_leave` foi redefinida para devolver as tarefas antes da saída.
+- Regras em `src/domain/house/tasks.ts` (`applyTaskAction`), usadas pelo backend em memória e repetidas
+  em SQL. Quem pode o quê: assumir e propor numa tarefa livre, qualquer pessoa da casa; responder, só
+  quem recebeu o pedido; retirar, só quem pediu; mudar andamento, liberar e transferir, só o responsável;
+  cancelar ou reabrir tarefa livre, quem a criou; editar e comentar, qualquer pessoa da casa.
+- Partes (fase E, tabela `house_task_parts`): a ação numa parte confere o estado da própria parte, não
+  a versão da tarefa, para que duas pessoas possam mexer em partes diferentes ao mesmo tempo. Tarefa
+  "Fazemos juntos" não tem responsável único: assumir, propor e liberar a tarefa inteira são recusados.
+
+## Rotinas da casa (fase E, migração `20261130140000_house_routines.sql`)
+
+- Tabelas `house_routines`, `house_routine_occurrences` (chave rotina + data) e `house_routine_events`,
+  mesmo padrão de RLS sem políticas e sem grants. `house_notifications` passou a aceitar aviso de
+  tarefa **ou** de rotina (exatamente um dos dois).
+- Funções: `house_routines_list(de, até)` (janela de no máximo 31 dias, devolve também a data de hoje
+  no fuso da casa), `house_routine_create`, `house_routine_respond`, `house_routine_change`,
+  `house_routine_end` e `house_occurrence_act`. `house_leave` foi redefinida de novo para também
+  liberar os acordos.
+- Regras em `src/domain/house/routines.ts`, repetidas em SQL. Só o que alguém fez fica gravado; as
+  demais vezes são calculadas a partir da frequência e do início. A vez do revezamento é a posição da
+  data no calendário da rotina.
+- Quem pode o quê: aceitar ou recusar um acordo, só quem foi chamada a aceitar; concluir ou pular uma
+  vez, quem está com a vez (ou quem cobriu), ou qualquer pessoa numa rotina livre; desfazer, quem
+  concluiu; cobrir, quem não está com a vez, se ninguém cobriu ainda; mudar ou encerrar, qualquer
+  pessoa da casa (mudança material volta o acordo para aceite).
+- Concorrência: a rotina é travada com `for update` e a vez traz a própria versão (0 enquanto não
+  existir); ação com versão antiga é recusada.

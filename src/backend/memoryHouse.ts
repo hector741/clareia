@@ -21,6 +21,32 @@ import type {
   ReceivedInvite,
   SentInvite,
 } from '../domain/house/types';
+import {
+  applyTaskAction,
+  cleanComment,
+  newTask,
+  returnOnLeave,
+  type ActionResult,
+  type HouseTask,
+  type HouseTaskDetail,
+  type InboxItem,
+  type InboxKind,
+  type TaskEventKind,
+} from '../domain/house/tasks';
+import { diffDays, isValidDateString, localDateOf } from '../domain/dates';
+import {
+  actOnOccurrence as applyOccurrence,
+  changeRoutine as applyChange,
+  endRoutine as applyEnd,
+  newRoutine,
+  releaseRoutineOnLeave,
+  respondRoutine as applyResponse,
+  RANGE_MAX_DAYS,
+  type HouseRoutine,
+  type OccurrenceRecord,
+  type RoutineEventKind,
+  type RoutineNotice,
+} from '../domain/house/routines';
 import type { KeyValue } from './memory';
 import type { HouseApi } from './types';
 
@@ -79,12 +105,59 @@ interface DbEvent {
   at: string;
 }
 
+type DbTask = HouseTask & { houseId: string };
+
+interface DbComment {
+  id: string;
+  taskId: string;
+  authorId: string;
+  body: string;
+  createdAt: string;
+}
+
+interface DbTaskEvent {
+  taskId: string;
+  actorId: string;
+  kind: TaskEventKind;
+  at: string;
+}
+
+type DbRoutine = HouseRoutine & { houseId: string };
+
+interface DbRoutineEvent {
+  routineId: string;
+  actorId: string;
+  kind: RoutineEventKind;
+  date: string | null;
+  at: string;
+}
+
+interface DbInbox {
+  id: string;
+  houseId: string;
+  recipientId: string;
+  actorId: string;
+  kind: InboxKind;
+  taskId: string | null;
+  routineId?: string | null;
+  count: number;
+  updatedAt: string;
+  readAt: string | null;
+}
+
 interface Db {
   houses: DbHouse[];
   members: DbMember[];
   invites: DbInvite[];
   deliveries: DbDelivery[];
   events: DbEvent[];
+  tasks: DbTask[];
+  comments: DbComment[];
+  taskEvents: DbTaskEvent[];
+  inbox: DbInbox[];
+  routines: DbRoutine[];
+  occurrences: OccurrenceRecord[];
+  routineEvents: DbRoutineEvent[];
 }
 
 export interface MemoryIdentity {
@@ -127,6 +200,13 @@ export function createMemoryHouse(
     invites: [],
     deliveries: [],
     events: [],
+    tasks: [],
+    comments: [],
+    taskEvents: [],
+    inbox: [],
+    routines: [],
+    occurrences: [],
+    routineEvents: [],
     ...(JSON.parse(kv.get(KEY) ?? '{}') as Partial<Db>),
   });
   const save = (db: Db) => kv.set(KEY, JSON.stringify(db));
@@ -219,6 +299,105 @@ export function createMemoryHouse(
     invite.tokenDigest = digest;
     db.deliveries.push({ inviteId: invite.id, version: invite.version, status: 'not_configured' });
   };
+
+  const requireMember = (db: Db, userId: string) => {
+    const found = activeHouseOf(db, userId);
+    if (!found) throw new HouseFailure('no_house');
+    return found;
+  };
+
+  const partnerOf = (db: Db, houseId: string, userId: string) =>
+    db.members.find((m) => m.houseId === houseId && m.status === 'active' && m.userId !== userId)?.userId ?? null;
+
+  const taskIn = (db: Db, houseId: string, taskId: string) => {
+    const task = db.tasks.find((t) => t.id === taskId && t.houseId === houseId);
+    if (!task) throw new HouseFailure('task_not_found');
+    return task;
+  };
+
+  const taskView = ({ houseId: _houseId, ...task }: DbTask): HouseTask => ({
+    ...task,
+    joint: task.joint ?? false,
+    parts: task.parts ?? [],
+  });
+
+  /** Avisos não lidos do mesmo tipo e tarefa se acumulam num só, sem cascata de alertas. */
+  const record = (db: Db, houseId: string, actorId: string, result: ActionResult) => {
+    const at = iso();
+    for (const kind of result.events) db.taskEvents.push({ taskId: result.task.id, actorId, kind, at });
+    for (const notice of result.notices) pushNotice(db, houseId, actorId, notice.recipientId, notice.kind, result.task.id);
+  };
+
+  const pushNotice = (
+    db: Db,
+    houseId: string,
+    actorId: string,
+    recipientId: string,
+    kind: InboxKind,
+    taskId: string | null,
+    routineId: string | null = null,
+  ) => {
+    const at = iso();
+    const open = db.inbox.find(
+      (n) => n.recipientId === recipientId && n.kind === kind && n.taskId === taskId && (n.routineId ?? null) === routineId && !n.readAt,
+    );
+    if (open) Object.assign(open, { count: open.count + 1, updatedAt: at, actorId });
+    else
+      db.inbox.push({ id: crypto.randomUUID(), houseId, recipientId, actorId, kind, taskId, routineId, count: 1, updatedAt: at, readAt: null });
+  };
+
+  const routineIn = (db: Db, houseId: string, routineId: string) => {
+    const routine = db.routines.find((r) => r.id === routineId && r.houseId === houseId);
+    if (!routine) throw new HouseFailure('routine_not_found');
+    return routine;
+  };
+
+  const routineView = ({ houseId: _houseId, ...routine }: DbRoutine): HouseRoutine => routine;
+
+  const routineCtx = (db: Db, house: DbHouse, actorId: string) => ({
+    actorId,
+    partnerId: partnerOf(db, house.id, actorId),
+    today: localDateOf(now(), house.timeZone),
+    now: iso(),
+    newId: () => crypto.randomUUID(),
+  });
+
+  const saveRoutine = (
+    db: Db,
+    houseId: string,
+    actorId: string,
+    routine: HouseRoutine,
+    events: RoutineEventKind[],
+    notices: RoutineNotice[] = [],
+  ) => {
+    const index = db.routines.findIndex((r) => r.id === routine.id);
+    if (index >= 0) db.routines[index] = { ...routine, houseId };
+    else db.routines.push({ ...routine, houseId });
+    for (const kind of events) db.routineEvents.push({ routineId: routine.id, actorId, kind, date: null, at: iso() });
+    for (const n of notices) pushNotice(db, houseId, actorId, n.recipientId, n.kind, null, routine.id);
+  };
+
+  /** Antes de alguém sair ou ser removido: devolve o que estava com a pessoa e libera os acordos dela. */
+  const releaseMember = (db: Db, houseId: string, userId: string) => {
+    for (const [index, task] of db.tasks.entries()) {
+      if (task.houseId !== houseId) continue;
+      const result = returnOnLeave(taskView(task), userId, iso());
+      if (!result) continue;
+      db.tasks[index] = { ...result.task, houseId };
+      record(db, houseId, userId, result);
+    }
+    for (const routine of db.routines.filter((r) => r.houseId === houseId)) {
+      const released = releaseRoutineOnLeave(routineView(routine), userId, iso());
+      if (released) saveRoutine(db, houseId, userId, released, ['routine_changed']);
+    }
+  };
+
+  const ctxFor = (db: Db, houseId: string, actorId: string) => ({
+    actorId,
+    partnerId: partnerOf(db, houseId, actorId),
+    now: iso(),
+    newId: () => crypto.randomUUID(),
+  });
 
   return {
     async getState() {
@@ -447,6 +626,7 @@ export function createMemoryHouse(
       const found = activeHouseOf(db, user.id);
       if (!found) throw new HouseFailure('no_house');
       const { house, member } = found;
+      releaseMember(db, house.id, user.id);
       member.status = 'left';
       member.leftAt = iso();
       event(db, house.id, user.id, 'member_left', null);
@@ -464,6 +644,202 @@ export function createMemoryHouse(
         event(db, house.id, user.id, 'admin_transferred', null);
       }
       save(db);
+    },
+
+    async removeMember(userId) {
+      await tick();
+      const user = me();
+      const db = load();
+      const { house } = requireAdmin(db, user.id);
+      if (userId === user.id) throw new HouseFailure('cannot_remove_self');
+      const target = db.members.find((m) => m.houseId === house.id && m.userId === userId && m.status === 'active');
+      if (!target) throw new HouseFailure('member_not_found');
+      releaseMember(db, house.id, userId);
+      target.status = 'removed';
+      target.leftAt = iso();
+      event(db, house.id, user.id, 'member_removed', userId);
+      save(db);
+      return stateFor(db, user.id);
+    },
+
+    async listTasks() {
+      await tick();
+      const user = me();
+      const db = load();
+      const { house } = requireMember(db, user.id);
+      return db.tasks
+        .filter((t) => t.houseId === house.id)
+        .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+        .map(taskView);
+    },
+
+    async getTask(taskId): Promise<HouseTaskDetail> {
+      await tick();
+      const user = me();
+      const db = load();
+      const { house } = requireMember(db, user.id);
+      const task = taskIn(db, house.id, taskId);
+      return {
+        task: taskView(task),
+        comments: db.comments
+          .filter((c) => c.taskId === task.id)
+          .map((c) => ({ id: c.id, authorId: c.authorId, authorName: nameOf(db, house.id, c.authorId), body: c.body, createdAt: c.createdAt })),
+        history: db.taskEvents
+          .filter((e) => e.taskId === task.id)
+          .map((e) => ({ kind: e.kind, actorName: nameOf(db, house.id, e.actorId), at: e.at })),
+      };
+    },
+
+    async createTask(input) {
+      await tick();
+      const user = me();
+      const db = load();
+      const { house } = requireMember(db, user.id);
+      const result = newTask(input, ctxFor(db, house.id, user.id));
+      db.tasks.push({ ...result.task, houseId: house.id });
+      record(db, house.id, user.id, result);
+      save(db);
+      return result.task;
+    },
+
+    async actOnTask(taskId, expectedVersion, action) {
+      await tick();
+      const user = me();
+      const db = load();
+      const { house } = requireMember(db, user.id);
+      const stored = taskIn(db, house.id, taskId);
+      const result = applyTaskAction(taskView(stored), expectedVersion, action, ctxFor(db, house.id, user.id));
+      if (result.noop) return result.task;
+      db.tasks[db.tasks.indexOf(stored)] = { ...result.task, houseId: house.id };
+      record(db, house.id, user.id, result);
+      save(db);
+      return result.task;
+    },
+
+    async addComment(taskId, body) {
+      await tick();
+      const user = me();
+      const text = cleanComment(body);
+      const db = load();
+      const { house } = requireMember(db, user.id);
+      const task = taskIn(db, house.id, taskId);
+      db.comments.push({ id: crypto.randomUUID(), taskId: task.id, authorId: user.id, body: text, createdAt: iso() });
+      const partner = partnerOf(db, house.id, user.id);
+      if (partner) pushNotice(db, house.id, user.id, partner, 'comment', task.id);
+      save(db);
+    },
+
+    async listInbox(): Promise<InboxItem[]> {
+      await tick();
+      const user = me();
+      const db = load();
+      const { house } = requireMember(db, user.id);
+      return db.inbox
+        .filter((n) => n.recipientId === user.id && n.houseId === house.id)
+        .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+        .slice(0, 30)
+        .map((n) => ({
+          id: n.id,
+          kind: n.kind,
+          taskId: n.taskId,
+          routineId: n.routineId ?? null,
+          taskTitle:
+            (n.taskId ? db.tasks.find((t) => t.id === n.taskId)?.title : db.routines.find((r) => r.id === n.routineId)?.title) ??
+            'Tarefa',
+          actorName: nameOf(db, house.id, n.actorId),
+          count: n.count,
+          updatedAt: n.updatedAt,
+          read: n.readAt !== null,
+        }));
+    },
+
+    async markInboxRead() {
+      await tick();
+      const user = me();
+      const db = load();
+      const at = iso();
+      for (const n of db.inbox) if (n.recipientId === user.id && !n.readAt) n.readAt = at;
+      save(db);
+    },
+
+    async listRoutines(from, to) {
+      await tick();
+      const user = me();
+      if (!isValidDateString(from) || !isValidDateString(to) || diffDays(to, from) < 0 || diffDays(to, from) > RANGE_MAX_DAYS) {
+        throw new HouseFailure('invalid_date');
+      }
+      const db = load();
+      const { house } = requireMember(db, user.id);
+      const routines = db.routines.filter((r) => r.houseId === house.id);
+      const ids = new Set(routines.map((r) => r.id));
+      return {
+        today: localDateOf(now(), house.timeZone),
+        routines: routines.map(routineView),
+        records: db.occurrences.filter((o) => ids.has(o.routineId) && o.date >= from && o.date <= to),
+      };
+    },
+
+    async createRoutine(input) {
+      await tick();
+      const user = me();
+      const db = load();
+      const { house } = requireMember(db, user.id);
+      const result = newRoutine(input, routineCtx(db, house, user.id));
+      saveRoutine(db, house.id, user.id, result.routine, result.events, result.notices);
+      save(db);
+      return result.routine;
+    },
+
+    async respondRoutine(routineId, expectedVersion, answer) {
+      await tick();
+      const user = me();
+      const db = load();
+      const { house } = requireMember(db, user.id);
+      const result = applyResponse(routineView(routineIn(db, house.id, routineId)), expectedVersion, answer, routineCtx(db, house, user.id));
+      if (result.noop) return result.routine;
+      saveRoutine(db, house.id, user.id, result.routine, result.events, result.notices);
+      save(db);
+      return result.routine;
+    },
+
+    async changeRoutine(routineId, expectedVersion, change) {
+      await tick();
+      const user = me();
+      const db = load();
+      const { house } = requireMember(db, user.id);
+      const result = applyChange(routineView(routineIn(db, house.id, routineId)), expectedVersion, change, routineCtx(db, house, user.id));
+      if (result.noop) return result.routine;
+      saveRoutine(db, house.id, user.id, result.routine, result.events, result.notices);
+      save(db);
+      return result.routine;
+    },
+
+    async endRoutine(routineId, expectedVersion) {
+      await tick();
+      const user = me();
+      const db = load();
+      const { house } = requireMember(db, user.id);
+      const result = applyEnd(routineView(routineIn(db, house.id, routineId)), expectedVersion, routineCtx(db, house, user.id));
+      if (result.noop) return result.routine;
+      saveRoutine(db, house.id, user.id, result.routine, result.events);
+      save(db);
+      return result.routine;
+    },
+
+    async actOnOccurrence(routineId, date, expectedVersion, action) {
+      await tick();
+      const user = me();
+      const db = load();
+      const { house } = requireMember(db, user.id);
+      const routine = routineView(routineIn(db, house.id, routineId));
+      const index = db.occurrences.findIndex((o) => o.routineId === routineId && o.date === date);
+      const result = applyOccurrence(routine, db.occurrences[index], date, expectedVersion, action, routineCtx(db, house, user.id));
+      if (result.noop) return result.record;
+      if (index >= 0) db.occurrences[index] = result.record;
+      else db.occurrences.push(result.record);
+      if (result.event) db.routineEvents.push({ routineId, actorId: user.id, kind: result.event, date, at: iso() });
+      save(db);
+      return result.record;
     },
   };
 }

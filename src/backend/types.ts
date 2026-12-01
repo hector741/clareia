@@ -8,6 +8,14 @@ import type {
   ShoppingStore,
   ShoppingVariant,
 } from '../domain/shopping/types';
+import type {
+  HouseRoutine,
+  NewRoutine,
+  OccurrenceAction,
+  OccurrenceRecord,
+  RoutineChange,
+} from '../domain/house/routines';
+import type { HouseTask, HouseTaskDetail, InboxItem, NewHouseTask, TaskAction } from '../domain/house/tasks';
 import type { HouseState, InvitePreview, IssuedInvite, ReceivedInvite } from '../domain/house/types';
 
 export interface Snapshot {
@@ -137,6 +145,34 @@ export interface HouseApi {
   declineInvite(inviteId: string): Promise<void>;
   /** Sai da casa; a administração passa a quem fica, ou a casa é encerrada se ninguém ficar. */
   leaveHouse(): Promise<void>;
+  /**
+   * Só quem administra: tira outra pessoa da casa. O que estava com ela volta a Para dividir e os
+   * acordos dela viram livres, como na saída. Convites antigos não a trazem de volta.
+   */
+  removeMember(userId: string): Promise<HouseState>;
+  listTasks(): Promise<HouseTask[]>;
+  getTask(taskId: string): Promise<HouseTaskDetail>;
+  createTask(input: NewHouseTask): Promise<HouseTask>;
+  /** Ação atômica sobre a versão que a pessoa via; recusa com `task_conflict` se a tarefa mudou. */
+  actOnTask(taskId: string, expectedVersion: number, action: TaskAction): Promise<HouseTask>;
+  addComment(taskId: string, body: string): Promise<void>;
+  listInbox(): Promise<InboxItem[]>;
+  markInboxRead(): Promise<void>;
+  /** Rotinas ativas e encerradas recentes, com as ocorrências gravadas no intervalo (até 31 dias). */
+  listRoutines(from: DateString, to: DateString): Promise<RoutineBoard>;
+  createRoutine(input: NewRoutine): Promise<HouseRoutine>;
+  respondRoutine(routineId: string, expectedVersion: number, answer: 'accept' | 'decline'): Promise<HouseRoutine>;
+  changeRoutine(routineId: string, expectedVersion: number, change: RoutineChange): Promise<HouseRoutine>;
+  endRoutine(routineId: string, expectedVersion: number): Promise<HouseRoutine>;
+  /** `expectedVersion` é a do registro da ocorrência (0 se ainda não houver). */
+  actOnOccurrence(routineId: string, date: DateString, expectedVersion: number, action: OccurrenceAction): Promise<OccurrenceRecord>;
+}
+
+export interface RoutineBoard {
+  /** Data de hoje no fuso da casa. */
+  today: DateString;
+  routines: HouseRoutine[];
+  records: OccurrenceRecord[];
 }
 
 export interface Backend {

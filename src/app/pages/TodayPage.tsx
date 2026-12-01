@@ -1,5 +1,7 @@
 import { Sparkles, Sun } from 'lucide-react';
 import { useMemo } from 'react';
+import { houseEnabled } from '../../backend';
+import { HouseToday } from '../../features/house/HouseToday';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { PageHeader } from '../../components/ui/PageHeader';
 import { formatLongDate } from '../../domain/dates';
@@ -83,6 +85,7 @@ export function TodayPage() {
           ) : null}
         </div>
       )}
+      {houseEnabled ? <HouseToday /> : null}
     </div>
   );
 }

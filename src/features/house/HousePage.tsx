@@ -1,4 +1,4 @@
-import { Copy, Home, LogOut, MailPlus, RefreshCw, RotateCcw, Share2, X } from 'lucide-react';
+import { Copy, Home, LogOut, MailPlus, RefreshCw, RotateCcw, Share2, UserMinus, X } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { useCurrentUser } from '../../app/AuthContext';
@@ -15,9 +15,11 @@ import {
   INVITE_STATUS_LABELS,
   suggestDisplayName,
 } from '../../domain/house/rules';
-import type { HouseState, IssuedInvite, ReceivedInvite, SentInvite } from '../../domain/house/types';
+import type { HouseMember, HouseState, IssuedInvite, ReceivedInvite, SentInvite } from '../../domain/house/types';
 import pageStyles from '../../app/pages/page.module.css';
 import { formatDay, houseApi, houseErrorMessage } from './houseApi';
+import { HouseRoutines } from './HouseRoutines';
+import { HouseTasks } from './HouseTasks';
 import styles from './house.module.css';
 
 const SCOPE_TEXT =
@@ -25,6 +27,7 @@ const SCOPE_TEXT =
 
 export function HousePage() {
   usePageTitle('Nossa casa');
+  const user = useCurrentUser();
   const [state, setState] = useState<HouseState | null>(null);
   const [received, setReceived] = useState<ReceivedInvite[]>([]);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -86,7 +89,9 @@ export function HousePage() {
 
       {state?.house ? (
         <>
-          <Members state={state} />
+          <HouseTasks state={state} me={user.id} />
+          <HouseRoutines state={state} me={user.id} />
+          <Members state={state} onChanged={setState} />
           {state.myRole === 'admin' ? (
             <InvitesAdmin
               state={state}
@@ -98,7 +103,6 @@ export function HousePage() {
               onChanged={() => void load()}
             />
           ) : null}
-          <p className={styles.muted}>As tarefas compartilhadas da casa chegam numa próxima etapa deste módulo.</p>
           <LeaveHouse
             state={state}
             onLeft={() => {
@@ -188,7 +192,31 @@ function CreateHouse({ onCreated }: { onCreated: (state: HouseState) => void }) 
   );
 }
 
-function Members({ state }: { state: HouseState }) {
+function Members({ state, onChanged }: { state: HouseState; onChanged: (state: HouseState) => void }) {
+  const confirm = useConfirm();
+  const feedback = useFeedback();
+  const [busy, setBusy] = useState(false);
+
+  const remove = async (member: HouseMember) => {
+    const ok = await confirm({
+      title: `Remover ${member.displayName} da casa?`,
+      description: `${member.displayName} deixa de ver o espaço compartilhado. O que estava com essa pessoa volta para Para dividir e os acordos de rotina dela passam a ser de quem puder. A conta e os dados pessoais dela não mudam. Para voltar, ela precisa de um novo convite.`,
+      confirmLabel: 'Remover da casa',
+      cancelLabel: 'Manter na casa',
+      tone: 'danger',
+    });
+    if (!ok) return;
+    setBusy(true);
+    try {
+      onChanged(await houseApi().removeMember(member.userId));
+      feedback.success(`${member.displayName} não participa mais da casa.`);
+    } catch (e) {
+      feedback.error(houseErrorMessage(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
   return (
     <section className={styles.card} aria-labelledby="pessoas-da-casa">
       <h2 id="pessoas-da-casa" className={styles.heading}>
@@ -197,11 +225,18 @@ function Members({ state }: { state: HouseState }) {
       <ul className={styles.list}>
         {state.members.map((m) => (
           <li key={m.userId} className={styles.row}>
-            <p>
-              <strong>{m.displayName}</strong>
-              {m.isYou ? ' (você)' : ''}
-            </p>
-            <p className={styles.muted}>{m.role === 'admin' ? 'Administra o acesso' : 'Participa'}</p>
+            <div>
+              <p>
+                <strong>{m.displayName}</strong>
+                {m.isYou ? ' (você)' : ''}
+              </p>
+              <p className={styles.muted}>{m.role === 'admin' ? 'Administra o acesso' : 'Participa'}</p>
+            </div>
+            {state.myRole === 'admin' && !m.isYou ? (
+              <Button variant="ghost" icon={<UserMinus size={18} />} disabled={busy} onClick={() => void remove(m)}>
+                Remover da casa
+              </Button>
+            ) : null}
           </li>
         ))}
       </ul>
