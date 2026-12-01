@@ -1,6 +1,8 @@
-// Service worker mínimo do Clareia: existe só para mostrar as notificações do Pomodoro
-// em navegadores que não aceitam `new Notification()` (celular). Não intercepta
-// requisições nem guarda nada em cache.
+// Service worker mínimo do Clareia: notificações do Pomodoro no celular e o critério
+// para o navegador oferecer "Instalar aplicativo". Não guarda nada em cache.
+// O listener de fetch não chama respondWith: cada pedido segue normal.
+
+self.addEventListener('fetch', () => undefined);
 
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', (event) => event.waitUntil(self.clients.claim()));

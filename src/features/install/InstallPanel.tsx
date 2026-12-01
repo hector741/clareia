@@ -13,16 +13,43 @@ interface BeforeInstallPromptEvent extends Event {
 let deferredPrompt: BeforeInstallPromptEvent | null = null;
 const listeners = new Set<() => void>();
 
+function notify() {
+  listeners.forEach((l) => l());
+}
+
+/** Sem isto o Chrome e o Edge não entregam o botão de instalar. */
+function registerInstallWorker() {
+  if (!('serviceWorker' in navigator) || !window.isSecureContext) return Promise.resolve();
+  return navigator.serviceWorker.register(`${import.meta.env.BASE_URL}notify-sw.js`).then(
+    () => undefined,
+    () => undefined,
+  );
+}
+
+function waitForPrompt(ms: number) {
+  if (deferredPrompt) return Promise.resolve(deferredPrompt);
+  return new Promise<BeforeInstallPromptEvent | null>((resolve) => {
+    const done = () => {
+      clearTimeout(timer);
+      listeners.delete(done);
+      resolve(deferredPrompt);
+    };
+    const timer = setTimeout(done, ms);
+    listeners.add(done);
+  });
+}
+
 // Capturado cedo (no carregamento do módulo), pois o navegador dispara o evento uma única vez.
 if (typeof window !== 'undefined') {
+  void registerInstallWorker();
   window.addEventListener('beforeinstallprompt', (e) => {
     e.preventDefault();
     deferredPrompt = e as BeforeInstallPromptEvent;
-    listeners.forEach((l) => l());
+    notify();
   });
   window.addEventListener('appinstalled', () => {
     deferredPrompt = null;
-    listeners.forEach((l) => l());
+    notify();
   });
 }
 
@@ -34,6 +61,8 @@ function isIos(): boolean {
 export function InstallPanel() {
   const feedback = useFeedback();
   const [, rerender] = useState(0);
+  const [busy, setBusy] = useState(false);
+  const [manual, setManual] = useState(false);
   useEffect(() => {
     const l = () => rerender((n) => n + 1);
     listeners.add(l);
@@ -43,17 +72,28 @@ export function InstallPanel() {
   }, []);
 
   const installed = isStandalone();
-  const canPrompt = deferredPrompt !== null;
   const ios = isIos();
 
   const install = async () => {
-    const event = deferredPrompt;
-    if (!event) return;
-    await event.prompt();
-    const { outcome } = await event.userChoice;
-    deferredPrompt = null;
-    rerender((n) => n + 1);
-    if (outcome === 'accepted') feedback.success('Clareia adicionado à tela inicial.');
+    if (busy) return;
+    setBusy(true);
+    setManual(false);
+    try {
+      await registerInstallWorker();
+      const event = deferredPrompt ?? (await waitForPrompt(2500));
+      if (!event) {
+        setManual(true);
+        return;
+      }
+      await event.prompt();
+      const { outcome } = await event.userChoice;
+      deferredPrompt = null;
+      rerender((n) => n + 1);
+      if (outcome === 'accepted') feedback.success('Clareia adicionado à tela inicial.');
+      else setManual(true);
+    } finally {
+      setBusy(false);
+    }
   };
 
   return (
@@ -64,22 +104,27 @@ export function InstallPanel() {
       ) : (
         <>
           <p>Adicione o Clareia à tela inicial para abrir em tela cheia, como um aplicativo.</p>
-          {canPrompt ? (
-            <div>
-              <Button variant="primary" icon={<Download size={18} />} onClick={() => void install()}>
-                Instalar aplicativo
-              </Button>
-            </div>
-          ) : ios ? (
+          {ios ? (
             <p>
               No Safari, toque em <Share size={16} aria-label="Compartilhar" style={{ verticalAlign: '-2px' }} />{' '}
               <strong>Compartilhar</strong> e depois em <strong>Adicionar à Tela de Início</strong>.
             </p>
           ) : (
-            <ul className={styles.bullets}>
-              <li>No computador, no Chrome ou no Edge: abra o menu do navegador e escolha Instalar Clareia.</li>
-              <li>No Android: no menu do Chrome, toque em Instalar aplicativo ou Adicionar à tela inicial.</li>
-            </ul>
+            <>
+              <div>
+                <Button variant="primary" icon={<Download size={18} />} disabled={busy} aria-busy={busy} onClick={() => void install()}>
+                  Instalar aplicativo
+                </Button>
+              </div>
+              {manual ? (
+                <ul className={styles.bullets}>
+                  <li>No computador, no Chrome ou no Edge: abra o menu do navegador e escolha Instalar Clareia.</li>
+                  <li>No Android: no menu do Chrome, toque em Instalar aplicativo ou Adicionar à tela inicial.</li>
+                </ul>
+              ) : (
+                <p>O botão abre a instalação do navegador.</p>
+              )}
+            </>
           )}
         </>
       )}
