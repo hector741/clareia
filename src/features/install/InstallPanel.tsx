@@ -45,7 +45,6 @@ export function InstallPanel() {
   const installed = isStandalone();
   const canPrompt = deferredPrompt !== null;
   const ios = isIos();
-  if (!installed && !canPrompt && !ios) return null;
 
   const install = async () => {
     const event = deferredPrompt;
@@ -62,20 +61,27 @@ export function InstallPanel() {
       <h2 id="install-title">Usar como aplicativo</h2>
       {installed ? (
         <p>O Clareia está aberto como aplicativo instalado neste aparelho.</p>
-      ) : canPrompt ? (
+      ) : (
         <>
           <p>Adicione o Clareia à tela inicial para abrir em tela cheia, como um aplicativo.</p>
-          <div>
-            <Button variant="primary" icon={<Download size={18} />} onClick={() => void install()}>
-              Instalar aplicativo
-            </Button>
-          </div>
+          {canPrompt ? (
+            <div>
+              <Button variant="primary" icon={<Download size={18} />} onClick={() => void install()}>
+                Instalar aplicativo
+              </Button>
+            </div>
+          ) : ios ? (
+            <p>
+              No Safari, toque em <Share size={16} aria-label="Compartilhar" style={{ verticalAlign: '-2px' }} />{' '}
+              <strong>Compartilhar</strong> e depois em <strong>Adicionar à Tela de Início</strong>.
+            </p>
+          ) : (
+            <ul className={styles.bullets}>
+              <li>No computador, no Chrome ou no Edge: abra o menu do navegador e escolha Instalar Clareia.</li>
+              <li>No Android: no menu do Chrome, toque em Instalar aplicativo ou Adicionar à tela inicial.</li>
+            </ul>
+          )}
         </>
-      ) : (
-        <p>
-          No Safari, toque em <Share size={16} aria-label="Compartilhar" style={{ verticalAlign: '-2px' }} />{' '}
-          <strong>Compartilhar</strong> e depois em <strong>Adicionar à Tela de Início</strong>.
-        </p>
       )}
       <p>Os dados continuam na sua conta e aparecem também no app instalado.</p>
     </section>
